@@ -58,7 +58,9 @@ function makeWorld(id,quality){
   const rng=randomSource(97+id*574);
   const direction=()=>unit([rng()-.5,rng()-.5,rng()-.5]);
   const geology=([x,y,z])=>fbm(x*3+id*7,y*3,z*3);
-  const stormCenters=[[-.47,-.32,.82],[.54,.37,.75],[.33,-.73,-.5],[-.71,.58,-.4]];
+  const basins=[[.23,.19,1],[-1,.38,-.25],[.52,-.61,-.6],[.4,.9,-.4]].map(v=>unit(v));
+  const distance=(a,b)=>hypot(...sub(a,b));
+  const stormCenters=[[-.47,-.32,.82],[.54,.37,.75],[.33,-.73,-.5],[-.71,.58,-.4],[0,1,0]].map(v=>unit(v));
   const plates=Array.from({length:29},direction);
   const craters=Array.from({length:18},()=>[direction(),.06+.25*rng()]);
   function terrain(v){
@@ -66,18 +68,23 @@ function makeWorld(id,quality){
     let r=1,c,emit=0;
     switch(id){
       case 1: // dusty sandstone dunes
-        r=.97+.055*n;
+        r=.973+.048*n+.013*sin(36*y+9*n);
+        if(abs(y)<.12)r-=.055*(1-abs(y)/.12);
         c=[0x995134,0xcd7743,0xf29f54,0xffcc76,0xffdf94][clamp(floor(n*7+sin(y*29+n*7)*.7)-1,0,4)];
         if(abs(y+.05)<.055 && n<.43){r-=.045;c=0x704339}
         break;
       case 2: { // terraced canyon
         const gap=abs(y+.14*x+.07*sin(5*z));
-        r=.96+.15*(n-.45)-.21*clamp((.18-gap)*15);
+        r=.94+.028*floor(n*5)-.085*floor(3.7*clamp((.22-gap)*7));
         c=gap<.15?0x672c27:[0x9c4027,0xcd532b,0xf07837,0xffab65][clamp(floor(n*6+sin(y*34)*.6)-1,0,3)];
         break;
       }
       case 3: { // ocean, green plateaus, snow line
-        const h=n+.085*sin(x*5+y*6)+.045*y;
+        let h=.545+.67*(n-.5)+.052*sin(x*5+y*6);
+        for(const p of basins){
+          const d=distance(v,p);
+          if(d<.46) h=mix(.448+.09*d+.19*Math.exp(-((d-.31)**2)/.0035),h,clamp((d-.35)*10));
+        }
         r=h<.485?.944:.975+max(0,h-.53)*.6;
         c=h<.36?0x164885:h<.435?0x167ab8:h<.485?0x43c9d5:h<.502?0xe9cb91:
           h<.56?0x82b747:h<.625?0x358752:h<.676?0x447351:h<.718?0x907e6c:0xf6f5dd;
@@ -93,8 +100,9 @@ function makeWorld(id,quality){
         r=.98+.12*(n-.5)+.05*sin(group*101);
         c=[0x54547c,0x70689a,0xa095bd,0x384163,0x706293][group%5];
         if(n>.65)c=0xccbbd6;
-        if(crack<.013){r-=.115;c=crack<.004?0xc67bff:0x362259;emit=crack<.004?.82:.24}
-        if(dot(v,unit([-.18,.21,1]))>.925){r=.695;c=0x060417;emit=.45}
+        if(abs(y)>.84+.09*n)c=0xbacadc;
+        if(crack<.018){r-=.23*(1-crack/.018);c=crack<.006?0x120e22:0x443651;emit=.08}
+        if(dot(v,unit([-.18,.21,1]))>.925){r=.49;c=0x03020a;emit=.06}
         break;
       }
       case 5: { // wind shears and spiralling storm eyes
@@ -102,22 +110,27 @@ function makeWorld(id,quality){
         let lat=y*18+n*7+2*noise(x*4,y*8,z*4),cloud=.46*n+.26*noise(lat,x*4,z*4)+.28*(.5+.5*sin(lat));
         for(const s of stormCenters){
           const d=hypot(x-s[0],y-s[1],z-s[2]);
-          if(d<.4){
-            const t=Math.atan2(y-s[1],x-s[0]);
-            cloud=mix(cloud,.63+.25*sin(d*48-t*2+n*4),clamp((.4-d)*8));
-            if(d<.075) cloud=.08;
+          const width=s[1]===1?.56:.34;
+          if(d<width){
+            const u=unit(cross(s,[1,0,0])),t=Math.atan2(dot(v,cross(s,u)),dot(v,u));
+            r+=.062*sin(Math.PI*d/width)**2-.12*clamp(1-d/.12);
+            cloud=mix(cloud,.63+.25*sin(d*48-t*2+n*4),clamp((width-d)*9));
+            if(d<.08) cloud=.06;
+            else if(d<.12)cloud=.92;
           }
         }
         c=[0x063739,0x075652,0x0d7a68,0x169681,0x44ba91,0x89d9aa,0xb8efc7,0xe2ffe7][clamp(floor(cloud*9),0,7)];
         break;
       }
       case 6: // broken ice
-        r=.82+(n-.45)*.65+grain*.08;
+        r=.81+(n-.45)*.55+grain*.08+.135*cos(5*Math.atan2(y,x)+z)*(1-z*z);
         c=n<.42?0x223146:n<.52?0x547694:n<.61?0xa6c9d6:0xe7f8ff;
-        if(hypot(x+.09,y-.06)<.43&&z>0){c=0x101220;r=.55}
+        if(hypot(x+.09,y-.06)<.46){c=0x101220;r=.47}
+        if(hypot(x+.09,y-.06)<.23){c=0xc9edff;emit=.94}
         break;
       case 7:
-        r=.94+.23*(n-.5)+grain*.04;
+        r=.91+.29*(n-.5)+grain*.04+.26*max(0,-z)**3;
+        if(z>.57&&abs(x+.08*sin(y*9)+.1*y)<.055){r-=.14;emit=.24;return {r,c:0x175071,emit}}
         c=n<.42?0x5b7487:n<.55?0x89cbe3:0xf1ffff;
         break;
       case 8:
@@ -125,13 +138,17 @@ function makeWorld(id,quality){
         r=.96+n*.07;
         for(const [p,size] of craters){
           const d=hypot(x-p[0],y-p[1],z-p[2])/size;
-          if(d<.78){r-=.064;c=0x666574}else if(d<1){r+=.03;c=0xede3d5}
+          if(d<1){r+=size*(.22*Math.exp(-((d-.82)**2)/.014)-.42*max(0,1-d*d*1.6));c=d<.72?0x666574:0xede3d5}
         }
         break;
       case 9:
         r=.96+n*.08+grain*.045;
         c=n<.43?0x482527:n<.54?0x892e19:n<.63?0xff5414:0xffc137;
         emit=n>.54?.9:.15;
+        for(const p of basins){
+          const d=distance(v,p);
+          if(d<.39){r+=.24*sin(Math.PI*d/.39);c=d<.11?0xffdc67:0x41202a;emit=d<.11?1:.06}
+        }
     }
     return {r,c,emit};
   }
@@ -161,25 +178,49 @@ function makeWorld(id,quality){
       if(tip){face(a+1,b,b+1,color,emit,.66);if(j>0&&j<sides-1)face(offset+1,a+1,b+1,color,emit)}
     }
   }
+  // Build landmarks in local tangent frames at all three detail levels.
+  if(id===1){
+    for(let i=0;i<6;i++){
+      const a=i*TAU/6,v=[cos(a),0,sin(a)],u=[-sin(a),0,cos(a)];
+      for(const sign of [-1,1]){
+        const foot=add(mul(v,.88),mul(u,.075*sign));
+        cone(foot,add(foot,mul(v,.28)),.052,.04,0x564536,6);
+      }
+      cone(mul(v,1.14),mul(v,1.19),.137,.13,0xa57c4d,8);
+      cone(mul(v,1.19),mul(v,1.24+.055*(i%3)),.116,.035,0x364451,8);
+    }
+  }
+  if(id===2){
+    for(const a of [.6,2.9,4.8]){
+      const x=cos(a),z=sin(a),y=-.14*x-.07*sin(5*z);
+      const point=t=>mul(unit([x,y+t,z]),.99+.065*cos(t*6));
+      for(let j=-3;j<3;j++)cone(point(j*.1),point((j+1)*.1),.054,.054,0xb65f39);
+      for(const t of [-.17,.17])cone(mul(point(t),.7),point(t),.084,.042,0x813a28);
+    }
+  }
   if(id===3){
+    for(const v of basins.slice(0,2)){
+      cone(mul(v,.92),mul(v,1.18),.021,.042,0x76dee8,6,.3);
+      cone(mul(v,1.18),mul(v,1.22),.047,.008,0xe5ffff,6,.5);
+    }
     for(let i=0;i<390;i++){
       const v=direction(),{r,h}=terrain(v);
-      if(h<.525||h>.661)continue;
-      const height=.056+rng()*.12;
+      if(h<.525||h>.625)continue;
+      const height=.046+rng()*.082;
       cone(mul(v,r-.035),mul(v,r+height),height*.35,0,i%2?0x103c31:0x175d3e);
       cone(mul(v,r+height*.33),mul(v,r+height*1.16),height*.27,0,0x267447);
     }
   }
   if(id===4||id===6||id===7){
-    for(let i=0;i<(id===4?60:34);i++){
+    for(let i=0;i<(id===4?22:34);i++){
       let v=direction(),r=terrain(v).r;
       if(id===4){
-        const p=mul(v,1.09+rng()*.25);
+        const p=mul(v,1.06+rng()*.21);
         cone(p,add(p,mul(direction(),.05+rng()*.09)),.015+rng()*.047,.018,0x8f7eb5,3);
       }else{
         if(id===6&&v[2]>.82) continue;
-        if(id===7)v=unit([v[0]*.85,v[1]*.85,v[2]-.85]);
-        cone(mul(v,r-.15),mul(v,r+.08+rng()*.34),.1+rng()*.16,0,i%2?0x9ccde2:0xe0f5ff,4);
+        if(id===7){v=unit([v[0]*.85,v[1]*.85,v[2]-.85]);r=terrain(v).r;}
+        cone(mul(v,r-.15),mul(v,r+.08+rng()*(id===7?.19:.34)),.1+rng()*.16,0,i%2?0x9ccde2:0xe0f5ff,4);
       }
     }
   }
