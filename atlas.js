@@ -122,35 +122,83 @@ function drawSun(t,r){
   }
   ctx.restore();
 }
+// The tail's 100 translucent streaks have a fixed shape. Rasterize
+// them once; animate only the little motes travelling down the tail.
+let tailImage;
+const tailMotes=[];
 function tail(t){
-  const rand=randomSource(158);
+  if(!tailImage){
+    tailImage=bitmap(1536,768);
+    const c=tailImage.getContext('2d'),rand=randomSource(158);
+    c.translate(0,384);c.scale(136,136);c.globalCompositeOperation='lighter';
+    for(let i=0;i<100;i++){
+      const len=2+rand()**2*9,w=.06+rand()*.71,y=(rand()-.5)*len*.42;
+      const g=c.createLinearGradient(0,0,len,0);
+      g.addColorStop(0,'rgba(100,194,255,'+(.017+.07*rand())+')');g.addColorStop(1,'rgba(65,148,255,0)');
+      c.fillStyle=g;c.beginPath();c.moveTo(0,-w);
+      c.quadraticCurveTo(len*.3,y*.23-w,len,y);c.lineTo(0,w);c.fill();
+      tailMotes.push([len,y,rand(),.015+rand()*.033]);
+    }
+  }
   ctx.save();ctx.globalCompositeOperation='lighter';
-  for(let i=0;i<100;i++){
-    const len=2+rand()**2*9,w=.06+rand()*.71,y=(rand()-.5)*len*.42;
-    const g=ctx.createLinearGradient(0,0,len,0);
-    g.addColorStop(0,'rgba(100,194,255,'+(.017+.07*rand())+')');g.addColorStop(1,'rgba(65,148,255,0)');
-    ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(0,-w);
-    ctx.quadraticCurveTo(len*.3,y*.23-w,len,y);ctx.lineTo(0,w);ctx.fill();
-    const s=(rand()+t*.17)%1;
-    dotAt(ctx,s*len,s*y,.015+rand()*.033,'rgba(190,231,255,'+(.6-.6*s)+')');
+  ctx.drawImage(tailImage,0,-384/136,1536/136,768/136);
+  for(const [len,y,offset,r] of tailMotes){
+    const s=(offset+t*.17)%1;
+    dotAt(ctx,s*len,s*y,r,'rgba(190,231,255,'+(.6-.6*s)+')');
   }
   ctx.restore();
 }
-let loader=null;
-function prepareMeshes(){
-  if(typeof Worker==='undefined')return;
-  try{
-    loader=new Worker('worlds.js?v=terrain-3d-4203db7-v3');
-    let remaining=worlds.length-1;
-    loader.onmessage=({data:{id,mesh}})=>{
-      worlds[id].meshes[2]=mesh;
-      if(--remaining===0){loader.terminate();loader=null}
-    };
-    loader.onerror=()=>{loader?.terminate();loader=null};
-    for(const id of [3,5,4,6,1,2,7,9,8])loader.postMessage(id);
-  }catch{loader=null}
+// The overview and close-up have independent render budgets. Keep only
+// the latest pose per planet instead of queueing every animation frame.
+const modelScript=document.querySelector('script[src^="worlds.js"]').src;
+function saveTile(job,size,data){
+  const b=worlds[job.id],key=job.slot;
+  const tile=b[key]?.tile??bitmap(size);
+  if(tile.width!==size)tile.width=tile.height=size;
+  tile.getContext('2d').putImageData(new ImageData(data,size,size),0,0);
+  b[key]={...job,tile};
 }
-function body(b,x,y,r,light,detail){
+function renderLocal(job){
+  const {id,quality,radius,spin,rot,light,tint,extent}=job;
+  const mesh=worlds[id].meshes[quality]??=makeWorld(id,quality);
+  const size=renderWorld(mesh,radius,spin,rot,.33*cos(id*1.7),light,tint,extent);
+  saveTile(job,size,pixels.data.subarray(0,size*size*4));
+}
+function renderLane(){
+  let worker,active,buffer;
+  const waiting=new Map();
+  function pump(){
+    if(active||!waiting.size||!worker)return;
+    active=waiting.values().next().value;
+    waiting.delete(active.id);
+    worker.postMessage({...active,buffer},buffer?[buffer]:[]);
+    buffer=null;
+  }
+  try{
+    worker=new Worker(modelScript);
+    worker.onmessage=({data:{size,data}})=>{
+      saveTile(active,size,data);
+      buffer=data.buffer;
+      active=null;
+      pump();
+    };
+    worker.onerror=worker.onmessageerror=()=>{
+      worker.terminate();worker=null;active=null;waiting.clear();
+    };
+  }catch{worker=null}
+  return {
+    get idle(){return !!worker&&!active&&!waiting.size},
+    request(job){
+      if(!worker){renderLocal(job);return}
+      if(active?.id===job.id)return;
+      waiting.set(job.id,job);
+      pump();
+    },
+    clear(){waiting.clear()}
+  };
+}
+const overviewLane=renderLane(),detailLane=renderLane();
+function body(b,x,y,r,light,detail,frozen=false){
   const {id,tint,extent}=b;
   ctx.save();ctx.translate(x,y);ctx.scale(r,r);
   if(id===0){
@@ -158,24 +206,24 @@ function body(b,x,y,r,light,detail){
   }else{
     if(id===7){ctx.save();ctx.rotate(Math.atan2(-light[1],-light[0]));tail(elapsed);ctx.restore()}
     glow(ctx,0,0,id===9?2.4:1.7,tint,[[0,.25],[.52,.17],[.63,.085],[1,0]]);
-    const quality=(r>88||detail>.75)&&(b.meshes[2]||!loader)?2:(r<23?0:1);
-    const mesh=b.meshes[quality]??=makeWorld(id,quality);
-    // Keep positions at display refresh rate. For tiny bodies only redraw
-    // the surface once its projected rotation or lighting has changed.
+    const close=focus===id,slot=close?'detailCache':'cache';
+    const prev=b[slot];
     const spin=.09*id+elapsed*(.042+.005*id)+(turn+entrySpin)*detail;
     const rot=.14*sin(id)+(tilt+entryTilt)*detail;
-    const prev=b.cache;
-    if(!prev||mesh!==prev.mesh||abs(spin-prev.spin)*r>.34||rot!==prev.rot||
-       dot(prev.light,light)<.9995||abs(prev.r-r)>max(3,r*.06)){
-      const size=renderWorld(mesh,r*dpr,spin,rot,.33*cos(id*1.7),light,tint,extent);
-      const tile=prev?.tile??bitmap(size);
-      if(tile.width!==size)tile.width=tile.height=size;
-      const c=tile.getContext('2d');
-      c.clearRect(0,0,size,size);
-      c.drawImage(surface,0,0,size,size,0,0,size,size);
-      b.cache={tile,mesh,spin,rot,light,r};
+    // Move the existing tile every frame while the worker refines the image.
+    const moving=close&&(progress<1||fingers.size>0||abs(detailZoom-goalDetail)>.015);
+    const quality=close?(progress<1&&r<105?1:2):(r<23?0:r>88?2:1);
+    const radius=moving?(r<105?96:144):r*dpr;
+    const threshold=close?.33:.8;
+    if(!frozen&&(!prev||quality!==prev.quality||abs(spin-prev.spin)*r>threshold||
+      abs(rot-prev.rot)*r>threshold||dot(prev.light,light)<.9995||
+      abs(prev.radius-radius)>max(3,radius*.06))){
+      const lane=close?detailLane:overviewLane;
+      lane.request({id,slot,quality,radius,spin,rot,light,tint,extent});
     }
-    ctx.drawImage(b.cache.tile,-extent,-extent,extent*2,extent*2);
+    const cached=(frozen&&b.detailCache)||(close&&detail<.1&&b.cache)||b[slot]||b.cache||b.detailCache;
+    if(cached)ctx.drawImage(cached.tile,-extent,-extent,extent*2,extent*2);
+    else dotAt(ctx,0,0,.86,'rgb('+tint+')');
   }
   ctx.restore();
 }
@@ -214,19 +262,27 @@ function layout(){
   }
   return list;
 }
+let orbitLayer,orbitKey;
 function paths(){
-  ctx.lineWidth=clamp(scale,.7,1.35);
-  ctx.setLineDash([5,6]);
-  for(let i=0;i<6;i++){
-    ctx.strokeStyle=i===5?'#81c9ff55':'#c2d4e080';
-    ctx.beginPath();
-    for(let j=0;j<=256;j++){
-      const {x,y}=project(position(i,j*TAU/256));
-      ctx.lineTo(x,y);
+  const key=[W,H,dpr,yaw,pitch,zoom].join('/');
+  if(key!==orbitKey){
+    orbitKey=key;
+    if(!orbitLayer||orbitLayer.width!==canvas.width||orbitLayer.height!==canvas.height)
+      orbitLayer=bitmap(canvas.width,canvas.height);
+    const c=orbitLayer.getContext('2d');
+    c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);
+    c.lineWidth=clamp(scale,.7,1.35);c.setLineDash([5,6]);
+    for(let i=0;i<6;i++){
+      c.strokeStyle=i===5?'#81c9ff55':'#c2d4e080';
+      c.beginPath();
+      for(let j=0;j<=256;j++){
+        const {x,y}=project(position(i,j*TAU/256));
+        c.lineTo(x,y);
+      }
+      c.stroke();
     }
-    ctx.stroke();
   }
-  ctx.setLineDash([]);
+  ctx.drawImage(orbitLayer,0,0,W,H);
 }
 function sand(p,q){
   const len=hypot(q.y-p.y,q.x-p.x);
@@ -287,19 +343,29 @@ function labels(list){
   }
 }
 let projected=[];
+let orbitSnapshot=null;
 function paint(t){
   const f=progress**3*(10+progress*(-15+6*progress));
   ctx.clearRect(0,0,W,H);
-  for(const [x,y,r,a,s] of stars){
-    const lum=(.5+.5*sin((reduced?0:t)*s+a))**3;
-    if(lum>.035){
-      ctx.globalAlpha=lum;ctx.drawImage(glint,x-r*8,y-r*8,r*16,r*16);
+  // Flatten the background once for the short camera flight. Fading one
+  // layer avoids recompositing hundreds of paths and glows every frame.
+  const flight=focus!==null&&f<.95&&(opening||f>.16);
+  if(!flight||orbitSnapshot?.width!==canvas.width||orbitSnapshot?.height!==canvas.height)orbitSnapshot=null;
+  const capture=flight&&!orbitSnapshot;
+  function drawStars(){
+    for(const [x,y,r,a,s] of stars){
+      const lum=(.5+.5*sin((reduced?0:t)*s+a))**3;
+      if(lum>.035){
+        ctx.globalAlpha=lum;ctx.drawImage(glint,x-r*8,y-r*8,r*16,r*16);
+      }
     }
+    ctx.globalAlpha=1;
   }
-  ctx.globalAlpha=1;
+  if(!capture)drawStars();
   projected=layout();
-  if(f<1){
-    ctx.save();ctx.globalAlpha=(1-f)**2;
+  if(f<.95&&!orbitSnapshot){
+    ctx.save();
+    if(!flight)ctx.globalAlpha=(1-f)**2;
     paths();
     const sun=projected[0];
     if(focus!==0){
@@ -311,19 +377,48 @@ function paint(t){
       if(p.id===focus||p.x < -2*p.r||p.x>W+2*p.r||p.y < -2*p.r||p.y>H+2*p.r)continue;
       body(worlds[p.id],p.x,p.y,p.r,p.light,0);
     }
-    if(!opening&&pending===null&&f<.3){
-      ctx.globalAlpha=1-f/.3;
+    if(!flight){
+      ctx.globalAlpha=1-f/.16;
       labels(projected);
     }
     ctx.restore();
+    if(capture){
+      orbitSnapshot=bitmap(canvas.width,canvas.height);
+      orbitSnapshot.getContext('2d').drawImage(canvas,0,0);
+      ctx.clearRect(0,0,W,H);
+      drawStars();
+    }
+  }
+  if(orbitSnapshot){
+    ctx.globalAlpha=(1-f)**2;
+    ctx.drawImage(orbitSnapshot,0,0,W,H);
+    ctx.globalAlpha=1;
   }
   if(focus!==null){
     const p=projected[focus],b=worlds[focus],x=mix(p.x,W*(W<600?.274:.29),f),y=mix(p.y,H*.5,f);
     const closeRadius=min(W*.188,H*.294)*detailZoom/(focus===6?1.31:focus===7?1.12:1);
     const r=mix(p.r,closeRadius,f);
     const light=unit(p.light.map((n,i)=>mix(n,[-.54,-.5,.68][i],f)));
+    let fade=1;
+    if(outgoing){
+      if(fadeStart===null&&(!focus||b.detailCache))fadeStart=t;
+      const phase=fadeStart===null?0:clamp((t-fadeStart)/.28);
+      fade=phase*phase*(3-2*phase);
+      ctx.globalAlpha=fade;
+    }
     if(!focus)glow(ctx,x,y,r*3.3,'255,96,12',[[0,1],[.3,.68],[.42,.2],[.64,.05],[1,0]]);
     body(b,x,y,r,light,f);
+    if(fade>=.5)lastView={b,x,y,r,light};
+    if(outgoing){
+      ctx.globalAlpha=1-fade;
+      if(fade===1)outgoing=null;
+      else{
+        const old=outgoing;
+        if(!old.b.id)glow(ctx,old.x,old.y,old.r*3.3,'255,96,12',[[0,1],[.3,.68],[.42,.2],[.64,.05],[1,0]]);
+        body(old.b,old.x,old.y,old.r,old.light,0,true);
+      }
+      ctx.globalAlpha=1;
+    }
   }
 }
 const menu=$('#catalog'),indexButton=$('#index'),panel=$('#detail');
@@ -331,20 +426,40 @@ function toggleMenu(show){
   menu.hidden=!show;
   indexButton.setAttribute('aria-expanded',String(show));
 }
-let pending=null,entrySpin=0,entryTilt=0;
+let lastView=null,outgoing=null,fadeStart=null,entrySpin=0,entryTilt=0;
+const frontViews=[0,.13,.24,-.23,.32,.53,.02,1.17,.43,.79];
+const viewTilts=[0,-.16,.07,-.12,-.08,-.33,.09,.16,-.18,.06];
+// Prepare one landmark tile at a time only when nobody is interacting.
+// Keep these apart from the orbit tiles, which use different lighting.
+const warmOrder=[3,4,6,5,1,2,7,8,9];
+function warmDetail(){
+  if(document.hidden||focus!==null||fingers.size||!detailLane.idle)return;
+  const id=warmOrder.find(i=>!worlds[i].detailCache);
+  if(!id){clearInterval(warmTimer);return}
+  const {tint,extent}=worlds[id];
+  detailLane.request({id,slot:'detailCache',quality:2,radius:148,spin:frontViews[id],
+    rot:viewTilts[id],light:unit([-.54,-.5,.68]),tint,extent});
+}
+const warmTimer=setInterval(warmDetail,360);
 function frameLandmark(id){
-  const front=[0,.13,.24,-.23,.32,.53,.02,1.17,.43,.79][id];
+  const front=frontViews[id];
   const angle=front-.09*id-elapsed*(.042+.005*id);
   entrySpin=Math.atan2(sin(angle),cos(angle));
-  entryTilt=[0,-.16,.07,-.12,-.08,-.33,.09,.16,-.18,.06][id]-.14*sin(id);
+  entryTilt=viewTilts[id]-.14*sin(id);
 }
 function select(id){
   toggleMenu(false);
   if(opening&&id===focus)return;
+  detailLane.clear();
   if(focus!==null&&focus!==id){
-    back();pending=id;return;
+    // Direct selection never needs a round trip through the orbit view.
+    progress=1;
+    overviewLane.clear();
+    if(!reduced){
+      outgoing=lastView;
+      fadeStart=null;
+    }
   }
-  pending=null;
   focus=id;frameLandmark(id);opening=true;turn=tilt=0;detailZoom=goalDetail=1;
   $('#detail h2').textContent=worlds[id].name;
   $('#english').textContent=worlds[id].en;
@@ -353,7 +468,7 @@ function select(id){
   hover=null;canvas.style.cursor='grab';
 }
 function back(){
-  pending=null;opening=false;
+  outgoing=null;detailLane.clear();opening=false;
   toggleMenu(false);panel.setAttribute('aria-hidden','true');
   document.body.classList.remove('focused');
   for(const el of menu.children)el.removeAttribute('aria-current');
@@ -463,11 +578,8 @@ function frame(now){
   yaw=mix(yaw,goalYaw,ease);pitch=mix(pitch,goalPitch,ease);
   zoom=mix(zoom,goalZoom,ease);detailZoom=mix(detailZoom,goalDetail,ease);
   if(focus!==null){
-    progress=clamp(progress+(opening?1:-1)*(reduced?1:dt/1.22));
-    if(!opening&&!progress){
-      focus=null;
-      if(pending!==null)select(pending);
-    }
+    progress=clamp(progress+(opening?1:-1)*(reduced?1:dt/.76));
+    if(!opening&&!progress){focus=null;lastView=null;detailLane.clear()}
     if(opening&&progress>.66)panel.setAttribute('aria-hidden','false');
   }
   if(pointer&&!fingers.size){
@@ -480,4 +592,4 @@ function frame(now){
 }
 window.addEventListener('resize',resize);
 document.addEventListener('visibilitychange',()=>previous=0);
-resize();clockButton();prepareMeshes();requestAnimationFrame(frame);
+resize();clockButton();requestAnimationFrame(frame);

@@ -53,10 +53,12 @@ function sphere(lod){
   }
   return {points,faces};
 }
-const topology = [sphere(3),sphere(4),sphere(5)];
+const topology = [sphere(3)];
 function makeWorld(id,quality){
   const rng=randomSource(97+id*574);
   const direction=()=>unit([rng()-.5,rng()-.5,rng()-.5]);
+  if(!topology[quality])topology[quality]=sphere(quality+3);
+  if(id===6&&!topology[1])topology[1]=sphere(4);
   const base=topology[quality], vertices=[], triangles=[];
   const fine=quality===2, sides=fine?12:7;
   const variation=randomSource(933+id);
@@ -562,19 +564,27 @@ function makeWorld(id,quality){
 
 // Software 3D rasterizer. Each body has a local depth buffer so trees, shards,
 // far-side terrain and rotating branches occlude one another at every angle.
-// Generate high-detail terrain off the UI thread while the overview runs.
+// Both workers and the fallback use the same rasterizer. Only the visible
+// tile crosses the worker boundary; geometry and scratch space stay local.
 const workerMode=typeof document==='undefined';
 if(workerMode){
-  self.onmessage=({data:id})=>{
-    const mesh=makeWorld(id,2);
-    self.postMessage({id,mesh},[mesh.vertices.buffer,mesh.faces.buffer,mesh.view.buffer]);
+  const meshes=new Map();
+  self.onmessage=({data:job})=>{
+    const {id,quality,radius,spin,rot,light,tint,extent}=job;
+    const key=id*3+quality;
+    if(!meshes.has(key))meshes.set(key,makeWorld(id,quality));
+    const size=renderWorld(meshes.get(key),radius,spin,rot,.33*cos(id*1.7),light,tint,extent);
+    const bytes=size*size*4;
+    const data=job.buffer?.byteLength>=bytes?new Uint8ClampedArray(job.buffer,0,bytes):new Uint8ClampedArray(bytes);
+    data.set(pixels.data.subarray(0,bytes));
+    self.postMessage({size,data},[data.buffer]);
   };
 }
-const surface=workerMode?null:document.createElement('canvas'), sc=surface?.getContext('2d');
 let pixels,depth,rgba;
 // A small repeating grain field generated once, independent of game data.
-const grainField=workerMode?null:new Float32Array(128**3);
-if(!workerMode){
+let grainField;
+function prepareGrain(){
+  grainField=new Float32Array(128**3);
   const rand=randomSource(4813),values=Float32Array.from({length:32**3},rand);
   for(let z=0,k=0;z<128;z++)for(let y=0;y<128;y++)for(let x=0;x<128;x++,k++){
     const x0=x>>2,y0=(y>>2)<<5,z0=(z>>2)<<10;
@@ -587,13 +597,13 @@ if(!workerMode){
 }
 function renderWorld(mesh,radius,spin,tilt,slope,light,tint,extent){
   const size=min(704,max(48,Math.ceil(radius*extent*2.12/16)*16)), half=size*.5;
-  if(!pixels||surface.width<size){
-    surface.width=surface.height=max(size,512);
-    pixels=sc.createImageData(surface.width,surface.width);
-    depth=new Float32Array(surface.width**2);
+  if(!pixels||depth.length<size*size){
+    const capacity=max(256,size)**2;
+    pixels={data:new Uint8ClampedArray(capacity*4)};
+    depth=new Float32Array(capacity);
     rgba=new Uint32Array(pixels.data.buffer);
   }
-  const stride=surface.width,scale=half/extent;
+  const stride=size,scale=half/extent;
   depth.fill(-Infinity,0,size*stride);rgba.fill(0,0,size*stride);
   const {vertices:v,faces:f,view:w}=mesh;
   const ct=cos(spin),st=sin(spin),ca=cos(tilt),sa=sin(tilt),cs=cos(slope),ss=sin(slope);
@@ -633,6 +643,7 @@ function renderWorld(mesh,radius,spin,tilt,slope,light,tint,extent){
   // Inverse-project the visible samples into model space. This gives
   // continuous grain across disjoint mesh islands, even without UVs.
   if(scale>92){
+    if(!grainField)prepareGrain();
     const strength=[0,.17,.31,.26,.31,.23,.24,.19,.35,.29][mesh.id];
     const hz=[0,47,34,56,43,32,44,38,54,33][mesh.id];
     const step=max(1,Math.round(scale*.018)),dy=step*stride;
@@ -672,6 +683,5 @@ function renderWorld(mesh,radius,spin,tilt,slope,light,tint,extent){
       }
     }
   }
-  sc.putImageData(pixels,0,0,0,0,size,size);
   return size;
 }
