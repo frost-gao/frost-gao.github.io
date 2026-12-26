@@ -140,7 +140,7 @@ let loader=null;
 function prepareMeshes(){
   if(typeof Worker==='undefined')return;
   try{
-    loader=new Worker('worlds.js');
+    loader=new Worker('worlds.js?v=terrain-3d-6e55a3-v2');
     let remaining=worlds.length-1;
     loader.onmessage=({data:{id,mesh}})=>{
       worlds[id].meshes[2]=mesh;
@@ -158,12 +158,12 @@ function body(b,x,y,r,light,detail){
   }else{
     if(id===7){ctx.save();ctx.rotate(Math.atan2(-light[1],-light[0]));tail(elapsed);ctx.restore()}
     glow(ctx,0,0,id===9?2.4:1.7,tint,[[0,.25],[.52,.17],[.63,.085],[1,0]]);
-    const quality=r>88&&(b.meshes[2]||!loader)?2:(id>=8&&r<20?0:1);
+    const quality=(r>88||detail>.75)&&(b.meshes[2]||!loader)?2:(r<23?0:1);
     const mesh=b.meshes[quality]??=makeWorld(id,quality);
     // Keep positions at display refresh rate. For tiny bodies only redraw
     // the surface once its projected rotation or lighting has changed.
-    const spin=.09*id+elapsed*(.042+.005*id)+turn*detail;
-    const rot=.14*sin(id)+tilt*detail;
+    const spin=.09*id+elapsed*(.042+.005*id)+(turn+entrySpin)*detail;
+    const rot=.14*sin(id)+(tilt+entryTilt)*detail;
     const prev=b.cache;
     if(!prev||mesh!==prev.mesh||abs(spin-prev.spin)*r>.34||rot!==prev.rot||
        dot(prev.light,light)<.9995||abs(prev.r-r)>max(3,r*.06)){
@@ -176,15 +176,6 @@ function body(b,x,y,r,light,detail){
       b.cache={tile,mesh,spin,rot,light,r};
     }
     ctx.drawImage(b.cache.tile,-extent,-extent,extent*2,extent*2);
-    if(id===6){
-      const a=.54+turn*detail+elapsed*.072;
-      if(cos(a)>.5){
-        ctx.globalAlpha*=clamp((cos(a)-.5)*3);
-        const p=sin(a)*.85-.08;
-        glow(ctx,p,.09,.41,'161,213,255',[[0,.83],[.16,.38],[.46,.1],[1,0]]);
-        for(let j=0;j<4;j++)dotAt(ctx,p+.1*cos(j*5),.09+.1*sin(j*5),.022,'#f5ffff');
-      }
-    }
   }
   ctx.restore();
 }
@@ -328,7 +319,7 @@ function paint(t){
   }
   if(focus!==null){
     const p=projected[focus],b=worlds[focus],x=mix(p.x,W*(W<600?.274:.29),f),y=mix(p.y,H*.5,f);
-    const closeRadius=min(W*.188,H*.294)*detailZoom/(focus===6?1.45:focus===4?1.13:1);
+    const closeRadius=min(W*.188,H*.294)*detailZoom/(focus===6?1.31:focus===7?1.12:1);
     const r=mix(p.r,closeRadius,f);
     const light=unit(p.light.map((n,i)=>mix(n,[-.54,-.5,.68][i],f)));
     if(!focus)glow(ctx,x,y,r*3.3,'255,96,12',[[0,1],[.3,.68],[.42,.2],[.64,.05],[1,0]]);
@@ -340,7 +331,13 @@ function toggleMenu(show){
   menu.hidden=!show;
   indexButton.setAttribute('aria-expanded',String(show));
 }
-let pending=null;
+let pending=null,entrySpin=0,entryTilt=0;
+function frameLandmark(id){
+  const front=[0,.13,.24,-.23,.32,.53,.02,1.17,.43,.79][id];
+  const angle=front-.09*id-elapsed*(.042+.005*id);
+  entrySpin=Math.atan2(sin(angle),cos(angle));
+  entryTilt=[0,-.16,.07,-.12,-.08,-.33,.09,.16,-.18,.06][id]-.14*sin(id);
+}
 function select(id){
   toggleMenu(false);
   if(opening&&id===focus)return;
@@ -348,7 +345,7 @@ function select(id){
     back();pending=id;return;
   }
   pending=null;
-  focus=id;opening=true;turn=tilt=0;detailZoom=goalDetail=1;
+  focus=id;frameLandmark(id);opening=true;turn=tilt=0;detailZoom=goalDetail=1;
   $('#detail h2').textContent=worlds[id].name;
   $('#english').textContent=worlds[id].en;
   document.body.classList.add('focused');
@@ -362,7 +359,7 @@ function back(){
   for(const el of menu.children)el.removeAttribute('aria-current');
 }
 function reset(){
-  if(opening){turn=tilt=0;goalDetail=1;return}
+  if(opening){frameLandmark(focus);turn=tilt=0;goalDetail=1;return}
   goalZoom=1;goalPitch=defaultPitch();goalYaw=Math.round(yaw/TAU)*TAU;
 }
 for(const {id,name,tint} of worlds){
