@@ -140,7 +140,7 @@ function makeWorld(id,quality){
     const n=[26,62,160][quality], count=[6,13,38][quality];
     const here=(a,y,r)=>[sin(a)*r,y,cos(a)*r];
     const bend=a=>ash?0:.105*sin(a*2)+.04*cos(5*a);
-    const rock=ash?[0x332b2b,0x483634,0x6b4d3d,0x94664c]:[0x421e20,0x612929,0x9b3b24,0xc46035];
+    const rock=ash?[0x362f2d,0x42363a,0x4e3e41,0x866066]:[0x412f30,0x552a1d,0x893521,0xa54e36];
     for(const sign of [-1,1]){
       let prev;
       for(let j=-7;j<=count;j++){
@@ -158,8 +158,8 @@ function makeWorld(id,quality){
             colors.push(rock[[0,0,1,2,1,3,2][k]]);
           }else{
             ring.push(point(mul([x,y,z],r)));
-            colors.push(j===0?rock[3]:ash?blend(0xc47640,0xffdf87,.55+f*1.65+.17*dunes):
-              blend(0x953724,0xf6954a,.53+f*2+.12*sin(y*55+f*4)));
+            colors.push(j===0?rock[3]:ash?blend(0xad7356,0xffe4a3,.55+f*1.65+.17*dunes):
+              blend(0x923525,0xf18b5f,.53+f*2+.12*sin(y*55+f*4)));
           }
         }
         if(j===count){
@@ -225,7 +225,7 @@ function makeWorld(id,quality){
       const lake=dist(v,unit([-.36,.65,.8]));
       const water=min(river,.52*(lake-.23))-.041;
       let r=.979+.107*n+.015*g;
-      let c=blend(0x245642,0xa8b955,.55+2*n+.31*g);
+      let c=blend(0x264736,0xabb53c,.55+2*n+.31*g);
       if(water<0){r=.937;c=blend(0x135073,0x57c5ca,1+water*12)}
       else if(water<.035){r=mix(.937,r,water/.035);c=water<.015?0xc9b986:0x5c7944}
       for(let i=0;i<bowls.length;i++){
@@ -233,16 +233,16 @@ function makeWorld(id,quality){
         if(d>.414)continue;
         if(d<.204){
           const pond=i!==0&&d<.145;
-          return [pond?.889:.914+.03*g,pond?0x2e91a3:i===0?0x89904d:0x678340];
+          return [pond?.889:.914+.03*g,pond?0x2e91a3:i===0?0x717b2c:0x678340];
         }
         const h=1.067+.34*n+.034*g;
         const ridge=d<.284?mix(.914,h,clamp((d-.204)*12.5)):mix(h,r,clamp((d-.284)*7.7));
-        return [ridge,d<.28||d>.32&&d<.38?blend(0x573d32,0xbd8659,.48+g+.2*sin(ridge*128)):0x829e48,0,.74];
+        return [ridge,d<.28||d>.32&&d<.38?blend(0x54413c,0xaa907e,.48+g+.2*sin(ridge*128)):0x829e48,0,.74];
       }
       const mountain=max(0,1-dist(v,peak)*2.5+.21*g);
       if(mountain>0){
         r+=mountain*.255;
-        c=mountain>.54?0xe4efec:mountain>.17?0x806d5f:c;
+        c=mountain>.54?0xd9e9e1:mountain>.17?0x806d5f:c;
       }
       return [r,c,0,water<0?.1:.47];
     }
@@ -262,6 +262,15 @@ function makeWorld(id,quality){
       cone(P(x,y,.868),P(x,y,.952),.043,.042,0x885639,4);
       cone(P(x,y,.952),P(x,y,.995),.065,.012,i%2?0x455662:0xad5029,4);
       cone(P(x,y,.95),P(x,y,.958),.044,.044,0xffac46,4,1);
+    }
+    // Rock strata at the impact basin and the observatory rim.
+    const rockRng=randomSource(2631);
+    for(let i=0;i<(fine?105:31);i++){
+      const a=i*2.4,r=.307+.027*rockRng();
+      const v=unit(P(r*cos(a),r*sin(a),.94)),h=sample(v)[0];
+      const size=.011+.024*rockRng();
+      cone(mul(v,h-.09),mul(v,h+.042*rockRng()),size*1.25,size,
+           blend(0x5a4c48,0x83746e,rockRng()),5);
     }
     // Timber supports, landing pad and observatory.
     for(let j=0;j<4;j++){
@@ -311,7 +320,7 @@ function makeWorld(id,quality){
       for(let k=0;k<poly.length;k++)for(let j=0;j<steps;j++)
         edge.push(unit(between(poly[k],poly[(k+1)%poly.length],j/steps)));
       const radius=ice?.84+.23*rng():.956+.067*rng(),width=ice?.75:.938;
-      const surfaceColor=ice?[0x99baca,0xd2e5e4,0x638398]:[0x494764,0x514962,0x615373,0x464560];
+      const surfaceColor=ice?[0x639dac,0x94c6e1,0x60a79c]:[0x494764,0x514962,0x615373,0x464560];
       const tint=surfaceColor[i%surfaceColor.length],layers=[2,4,8][quality];
       const jag=edge.map(()=>1+(rng()-.5)*(ice?.18:.063));
       let prev;
@@ -321,8 +330,9 @@ function makeWorld(id,quality){
           const q=unit(between(v,p,t*width*jag[k]));
           const f=fbm(...mul(q,6))-.5;
           const r=radius+(ice?.41:.195)*f-(ice?.14:.036)*t**5;
-          const snow=!ice&&abs(q[1])>.836+f*.28;
-          colors.push(snow?0xd9e7f3:blend(tint,ice?0xf4fbff:0xab8a99,.24+f*1.5));
+          const latitude=abs(q[1])-.31*f;
+          const snow=!ice&&latitude>.78;
+          colors.push(snow?blend(0x4085ce,0xd9e9e1,(latitude-.78)*10):blend(tint,ice?0xf4fbff:0xd7bdd4,.19+f*1.35));
           return point(mul(q,r));
         });
         if(j===1)ring.forEach((a,k)=>face(prev[0],a,ring[(k+1)%ring.length],colors[k],0,.6));
@@ -330,7 +340,7 @@ function makeWorld(id,quality){
         prev=ring;
       }
       for(const [h,w,c] of (ice?[[.68,.87,0x648797],[.42,.5,0x273745]]:
-          [[.91,.99,0x332e49],[.86,.94,0x574062],[.76,.85,0x271e36],[.71,.77,0x141426]])){
+          [[.91,.99,0x292d3d],[.86,.94,0x455068],[.76,.85,0x271e36],[.71,.77,0x141426]])){
         const ring=edge.map((p,k)=>point(mul(unit(between(v,p,width*w*jag[k])),h+.03*rng())));
         strip(prev,ring,c);
         prev=ring;
@@ -339,7 +349,7 @@ function makeWorld(id,quality){
       prev.forEach((a,k)=>face(a,prev[(k+1)%prev.length],center,0x1c162b));
       for(let j=0;j<(ice?4:3);j++){
         const q=unit(between(v,edge[floor(rng()*edge.length)],rng()*.62));
-        if(ice)cone(mul(q,radius-.17),add(mul(q,radius+.045+rng()*.17),mul(direction(),.1)),.11,.012,0xb3d3df,4);
+        if(ice)cone(mul(q,radius-.17),add(mul(q,radius+.045+rng()*.17),mul(direction(),.1)),.11,.012,0x94c6e1,4);
         else cone(mul(q,.76),mul(q,.49+.16*rng()),.061,.006,0x8852d3,5,.52);
       }
     }
@@ -357,6 +367,15 @@ function makeWorld(id,quality){
     for(let i=0;i<19;i++){
       const v=direction(),p=mul(v,1.06+rng()*.18);
       cone(p,add(p,mul(direction(),.075)),.024+rng()*.042,.013,0x766586,4);
+    }
+    // Fields of ice hang below the polar crust.
+    const frost=randomSource(5408);
+    for(const pole of [-1,1]){
+      for(let i=0;i<(fine?120:32);i++){
+        const a=i*2.4,r=.16+.55*frost(),p=[r*cos(a),pole*sqrt(1-r*r),r*sin(a)];
+        cone(mul(p,.83),mul(p,.43+.25*frost()),.026+.061*frost(),.003,
+             i%3?0x3862a0:0x669fcc,4,.3);
+      }
     }
     // Broken interior walkways.
     for(let i=0;i<3;i++){
@@ -406,10 +425,10 @@ function makeWorld(id,quality){
         const t=i/steps;
         path.push(add(p,mul(add(mul(d,t),mul(bend,sin(t*Math.PI))),len)));
       }
-      tube(path,t=>r*(1-.68*t),k=>[0x302836,0x49383b,0x635052,0x392b35,0x241f2c,0x514147][k],6);
+      tube(path,t=>r*(1-.68*t),k=>[0x231e1f,0x403732,0x635047,0x514a35,0x231e1f,0x514137][k],6);
       for(let i=1;i<=steps;i++){
         const axis=unit(add(direction(),mul(d,.76)));
-        cone(path[i],add(path[i],mul(axis,r*(1.2+2*rng()))),r*.48,0,0x756264,4);
+        cone(path[i],add(path[i],mul(axis,r*(1.2+2*rng()))),r*.48,0,0x302524,4);
       }
       if(depth){
         vine(path[steps],unit(add(d,mul(direction(),1.04))),len*.66,r*.56,depth-1);
@@ -446,6 +465,18 @@ function makeWorld(id,quality){
     });
     for(const {v,size} of fields){
       const P=frame(v);
+      // The cloud wall rolls into a recessed funnel at the centre.
+      const sections=fine?18:7,segments=fine?48:16;
+      let last;
+      for(let k=0;k<=sections;k++){
+        const t=k/sections;
+        const ring=Array.from({length:segments},(_,j)=>{
+          const a=j*TAU/segments,r=size*(.065+.245*t*t+.009*sin(6*a-11*t));
+          return point(P(r*cos(a),r*sin(a),.822+.244*t+.008*cos(3*a-8*t)));
+        });
+        if(last)strip(last,ring,j=>blend(0x0c3836,0xaacc80,.83*t*t+.14*sin(5*j*TAU/segments-14*t)),.22,.28);
+        last=ring;
+      }
       for(let i=0;i<3;i++){
         const path=Array.from({length:41},(_,j)=>{
           const t=j/40,a=t*5.1+i*TAU/3,r=size*(.27+.6*t);
@@ -461,8 +492,8 @@ function makeWorld(id,quality){
       const split=min(abs(x+.048*sin(y*12)+n*.17),abs(x-.75*y-.1)+max(0,-y));
       const cap=clamp(z*2+.19+n*2);
       const r=.807+.22*n+.32*max(0,-z)**3-.128*cap*clamp(1-7*split);
-      const rock=blend(0x293243,0x89939d,.52+n*2);
-      const ice=blend(0x1a698b,0xe2f6ff,split*9+n);
+      const rock=blend(0x302c32,0x796f68,.52+n*2);
+      const ice=blend(0x215c71,0xd9e9e1,split*9+n);
       return [r,blend(rock,ice,max(cap,clamp(-z+n))),0,.54];
     });
     for(let i=0;i<39;i++){
@@ -476,14 +507,14 @@ function makeWorld(id,quality){
     const pits=[unit([-.22,-.37,.9]),...Array.from({length:53},direction)].map((v,i)=>[v,i?.07+.19*rng():.49]);
     globe(v=>{
       const f=fbm(...mul(v,5))-.5;
-      let r=.97+.166*f,c=blend(0x726f68,0xd6c9b0,.55+f*2.6);
+      let r=.97+.166*f,c=blend(0x40404b,0x999995,.55+f*2.6);
       for(const [p,size] of pits){
         const d=dist(v,p)/size;
         if(d>1.22)continue;
         const wall=Math.exp(-((d-.85)**2)/.029);
         r+=size*(.189*wall-.37*clamp(1-d*d*1.8));
         c=blend(c,0x504e50,.66*clamp(1.7-2*d));
-        c=blend(c,0xe3d3b7,wall*.8);
+        c=blend(c,0xbabac0,wall*.8);
       }
       return [r,c,0,.49];
     });
@@ -504,7 +535,7 @@ function makeWorld(id,quality){
     for(const v of [[-.32,-.48,.82],[.89,.3,.35],[-.73,.65,-.29],[.12,-.42,-1]].map(unit)){
       const P=frame(v),n=fine?36:18,offset=Array.from({length:n},()=>rng()-.5);
       let prev;
-      for(const [r,h,c] of [[.54,.72,0x34181a],[.42,.91,0x451c1e],[.355,1.004,0x291921],[.28,1.15,0x331a20],[.21,1.182,0x713328],[.158,1.084,0xee4517],[.13,1.04,0xff9215]]){
+      for(const [r,h,c] of [[.54,.72,0x34181a],[.42,.91,0x362f2d],[.355,1.004,0x291921],[.28,1.15,0x443738],[.21,1.182,0x713328],[.158,1.084,0xee4517],[.13,1.04,0xff9215]]){
         const ring=offset.map((f,i)=>{
           const a=i*TAU/n,s=r*(1+.29*f+.06*sin(5*a+h*6));
           return point(P(s*cos(a),s*sin(a),h+f*.065));
@@ -541,6 +572,19 @@ if(workerMode){
 }
 const surface=workerMode?null:document.createElement('canvas'), sc=surface?.getContext('2d');
 let pixels,depth,rgba;
+// A small repeating grain field generated once, independent of game data.
+const grainField=workerMode?null:new Float32Array(128**3);
+if(!workerMode){
+  const rand=randomSource(4813),values=Float32Array.from({length:32**3},rand);
+  for(let z=0,k=0;z<128;z++)for(let y=0;y<128;y++)for(let x=0;x<128;x++,k++){
+    const x0=x>>2,y0=(y>>2)<<5,z0=(z>>2)<<10;
+    const x1=(x0+1)&31,y1=(y0+32)&992,z1=(z0+1024)&31744;
+    const a=(x&3)*.25,b=(y&3)*.25,c=(z&3)*.25;
+    const l=mix(mix(values[x0+y0+z0],values[x1+y0+z0],a),mix(values[x0+y1+z0],values[x1+y1+z0],a),b);
+    const h=mix(mix(values[x0+y0+z1],values[x1+y0+z1],a),mix(values[x0+y1+z1],values[x1+y1+z1],a),b);
+    grainField[k]=mix(l,h,c)+.24*rand()-.62;
+  }
+}
 function renderWorld(mesh,radius,spin,tilt,slope,light,tint,extent){
   const size=min(704,max(48,Math.ceil(radius*extent*2.12/16)*16)), half=size*.5;
   if(!pixels||surface.width<size){
@@ -586,22 +630,29 @@ function renderWorld(mesh,radius,spin,tilt,slope,light,tint,extent){
       }
     }
   }
-  // Short depth samples ground small buildings, trees and cliff edges.
-  // Avoid sampling outside the active tile, which shares a larger canvas.
-  if(scale>68&&mesh.id!==5&&mesh.id!==9){
+  // Inverse-project the visible samples into model space. This gives
+  // continuous grain across disjoint mesh islands, even without UVs.
+  if(scale>92){
+    const strength=[0,.17,.31,.26,.31,.23,.24,.19,.35,.29][mesh.id];
+    const hz=[0,47,34,56,43,32,44,38,54,33][mesh.id];
     const step=max(1,Math.round(scale*.018)),dy=step*stride;
-    const pad=max(step,floor(half-scale*(mesh.id===6?1.53:1.28)));
-    const slope=2.6/scale;
-    for(let y=pad;y<size-pad;y++){
-      for(let k=y*stride+pad,end=y*stride+size-pad;k<end;k++){
-        const z=depth[k];
-        if(z===-Infinity)continue;
-        const threshold=z+slope;
-        const occ=(depth[k-step]>threshold)+(depth[k+step]>threshold)
+    const inv=hz/scale,stretch=mesh.id===2||mesh.id===1?6.2:4;
+    const pad=max(step,floor(half-scale*(mesh.id===6?1.73:mesh.id===7?1.55:1.4)));
+    for(let row=pad;row<size-pad;row++){
+      const sy=(row-half)*inv;
+      for(let col=pad,k=row*stride+pad;col<size-pad;col++,k++){
+        const dz=depth[k];
+        if(dz===-Infinity)continue;
+        const sx=(col-half)*inv,x=sx*cs+sy*ss,y=sy*cs-sx*ss,z=dz*hz;
+        const d=z*ca-y*sa,u=x*ct-d*st,v=y*ca+z*sa,w=x*st+d*ct;
+        const j=((u*4+2048)&127)|(((v*stretch+2048)&127)<<7)|(((w*4+2048)&127)<<14);
+        const threshold=dz+2.6/scale;
+        const shade=(depth[k-step]>threshold)+(depth[k+step]>threshold)
           +(depth[k-dy]>threshold)+(depth[k+dy]>threshold);
-        if(occ===0)continue;
-        const value=rgba[k],lum=1-.082*occ;
-        rgba[k]=0xff000000|(((value>>16)&255)*lum<<16)|(((value>>8)&255)*lum<<8)|((value&255)*lum);
+        const f=1+strength*grainField[j]-.073*shade;
+        const value=rgba[k];
+        rgba[k]=0xff000000|(Math.min(255,((value>>16)&255)*f)<<16)
+          |(Math.min(255,((value>>8)&255)*f)<<8)|Math.min(255,(value&255)*f);
       }
     }
   }

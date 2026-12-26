@@ -140,7 +140,7 @@ let loader=null;
 function prepareMeshes(){
   if(typeof Worker==='undefined')return;
   try{
-    loader=new Worker('worlds.js?v=terrain-3d-6e55a3-v2');
+    loader=new Worker('worlds.js?v=terrain-3d-4203db7-v3');
     let remaining=worlds.length-1;
     loader.onmessage=({data:{id,mesh}})=>{
       worlds[id].meshes[2]=mesh;
