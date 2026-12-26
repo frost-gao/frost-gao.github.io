@@ -1,0 +1,54 @@
+:root{color-scheme:dark;--amber:#ffab61;--edge:clamp(22px,3.3vw,66px);font:15px "PingFang SC","Microsoft YaHei",system-ui,sans-serif;color:#f7f4eb;background:#020407}
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+#sky,#space{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+header,footer,.brand,button,.tools,.scale,.clock,.tips,.tips span{display:flex;align-items:center}
+header,footer{position:fixed;left:var(--edge);right:var(--edge);justify-content:space-between;pointer-events:none;text-shadow:0 1px 6px #000}
+header{top:max(4vh,env(safe-area-inset-top),20px)}
+footer{bottom:max(4.3vh,env(safe-area-inset-bottom),18px)}
+.brand{gap:14px}
+.brand svg{color:var(--amber);width:54px}
+h1{font-weight:550;font-size:23px;line-height:1.3;letter-spacing:.3em;margin:0}
+small{display:block;font:11px/1.2 "Courier New",monospace;letter-spacing:.39em;color:var(--amber);margin-top:6px}
+button{pointer-events:auto;justify-content:center;gap:10px;font:inherit;letter-spacing:.1em;cursor:pointer;color:inherit;background:none;border:none;padding:0;min-width:40px;min-height:40px;transition:color .2s,background-color .2s}
+button:focus-visible{outline:1px solid var(--amber);outline-offset:3px}
+button:hover,button[aria-expanded=true],button[aria-current=true]{color:var(--amber)}
+button svg,.tips svg{width:21px;stroke:currentColor;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.tools,.scale{gap:9px}
+i{width:1px;height:18px;background:#d3dfee4d;margin:0 7px}
+#index{font-size:14px;padding:0 6px}
+#index svg{width:19px}
+#catalog{z-index:2;position:fixed;right:var(--edge);top:calc(max(4vh,env(safe-area-inset-top),20px) + 62px);width:240px;max-height:calc(100% - 150px);overflow:auto;border:1px solid #ffffff26;border-radius:8px;padding:8px;background:#090e16f2;box-shadow:0 18px 60px #0008}
+#catalog button{width:100%;justify-content:flex-start;font-size:14px;padding:0 15px;gap:16px}
+#catalog button:hover{background:#ffffff0d}
+#catalog em{width:9px;height:9px;border-radius:50%;background:var(--dot);box-shadow:0 0 10px var(--dot)}
+.clock{gap:15px}
+#play{border:1px solid currentColor;border-radius:50%;color:var(--amber);min-width:36px;min-height:36px}
+#play:hover{background:#ffab6126}
+#play svg{width:18px;stroke:none;fill:currentColor}
+time,#rate{font:16px/1 "Courier New",monospace;letter-spacing:.08em}
+#rate{gap:5px;font-size:15px;color:var(--amber)}
+#rate svg{width:16px}
+.tips{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;gap:29px;font-size:13px;letter-spacing:.09em;color:#b0bcc9}
+.tips span{gap:8px}
+.tips svg{width:17px}
+#detail{position:fixed;left:60%;top:50%;transform:translateY(-45%);opacity:0;visibility:hidden;transition:opacity .5s,transform .55s,visibility .55s;pointer-events:none}
+#detail[aria-hidden=false]{opacity:1;transform:translateY(-50%);visibility:visible}
+#detail[aria-hidden=true] button{pointer-events:none}
+#detail h2{font-size:clamp(36px,5vw,94px);font-weight:500;letter-spacing:.18em;margin:.28em 0 .12em}
+.mark{height:1px;width:clamp(68px,10vw,160px);background:linear-gradient(90deg,var(--amber),transparent)}
+.mark b{display:block;width:7px;height:7px;transform:translateY(-3px) rotate(45deg);background:var(--amber)}
+#english{color:var(--amber);font:clamp(13px,1.3vw,24px)/1.5 monospace;letter-spacing:.23em;text-transform:uppercase}
+#back{margin-top:clamp(30px,6vh,78px);font-size:14px}
+.focused .explore{display:none}
+@media(max-width:850px),(pointer:coarse){.tips{display:none}}
+@media(max-width:600px),(max-height:530px){
+ :root{--edge:16px}
+ .brand{gap:8px}.brand svg{width:40px}h1{font-size:17px}small{font-size:8px;margin-top:3px}
+ #index{font-size:13px;gap:7px}.tools,.scale{gap:0}i{margin:0 4px}
+ .clock{gap:8px}time,#rate{font-size:13px}#play{min-height:32px;min-width:32px}
+ #detail{left:56%;right:2%}#detail h2{font-size:6.4vw;letter-spacing:.09em;margin:.65em 0 .25em}
+ #english{font-size:11px;letter-spacing:.08em}#back{font-size:13px;margin-top:24px}
+ #catalog{top:70px;max-height:calc(100% - 135px)}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
