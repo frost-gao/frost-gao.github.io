@@ -1,49 +1,84 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#030509">
-  <title>星际拓荒 · 太阳系星图</title>
-  <link rel="stylesheet" href="atlas.css?v=header-9890737">
+  <title>Outer Wilds · Solar System Atlas</title>
+  <link rel="stylesheet" href="atlas.css?v=gold-ac51450">
   <script defer src="worlds.js?v=orbit-75ab705-v4"></script>
-  <script defer src="atlas.js?v=half-aa6f011"></script>
+  <script defer src="atlas.js?v=gold-ac51450"></script>
 </head>
 <body>
   <canvas id="sky" aria-hidden="true"></canvas>
-  <canvas id="space" aria-label="太阳系三维星图，可从星体索引选择目标"></canvas>
+  <canvas id="space" aria-label="3D solar system map. Choose a destination from the catalog."></canvas>
   <header>
     <div class="tools">
-      <button id="index" aria-controls="catalog" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M8 5H22M8 12H22M8 19H22M2 5h1M2 12h1M2 19h1"/></svg>星体索引</button>
+      <button id="index" aria-controls="catalog" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M8 5H22M8 12H22M8 19H22M2 5h1M2 12h1M2 19h1"/></svg>Catalog</button>
       <i></i>
-      <button id="fullscreen" aria-label="进入全屏" title="进入全屏"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
+      <button id="fullscreen" aria-label="Enter fullscreen" title="Enter fullscreen"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
     </div>
   </header>
-  <nav id="catalog" hidden aria-label="星体索引"></nav>
+  <nav id="catalog" hidden aria-label="Catalog"></nav>
   <section id="detail" aria-hidden="true">
-    <div class="mark"><b></b></div>
-    <h2></h2>
-    <div id="english" lang="en"></div>
-    <button id="back"><svg viewBox="0 0 24 24"><path d="M21 12H3m7-7-7 7 7 7"/></svg>返回星图</button>
+    <svg class="orrery" aria-hidden="true" viewBox="-280 -191 560 400" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round">
+      <defs>
+        <path id="spark" class="spark" d="M0-13Q1-1 10 0Q1 1 0 13Q-1 1-10 0Q-1-1 0-13Z"/>
+        <g id="filigree">
+          <path class="soft" d="M188 0H256M208-4l12 4-12 4-12-4Z"/>
+          <use href="#spark" transform="translate(232 0) scale(.4)"/>
+          <g transform="translate(0 -114)">
+            <path class="soft" d="M0-36V36M0 0H36M13-13L-13 13M30 0H144M47 0Q72-14 96 0Q72 14 47 0M88 0Q103-9 116 0Q103 9 88 0"/>
+            <use href="#spark" transform="translate(72 0) scale(.5)"/>
+            <use href="#spark" transform="translate(152 0) scale(.4)"/>
+          </g>
+          <g transform="translate(0 116)">
+            <path class="soft" d="M0 15Q30-5 57 0Q79 5 63 10Q52 12 48 4Q44-5 63-1L160-1M10 9Q52-20 89 0Q110 11 122 0"/>
+            <use href="#spark" transform="translate(138 -1) scale(.5)"/>
+          </g>
+        </g>
+      </defs>
+      <g class="dial" opacity=".28">
+        <circle r="165"/><circle r="158"/><circle r="131" stroke-dasharray="1 4"/>
+        <circle r="153" pathLength="120" stroke-dasharray=".13 .87" stroke-width="3" stroke-linecap="butt"/>
+        <circle r="151" pathLength="40" stroke-dasharray=".05 .95" stroke-width="7" stroke-linecap="butt"/>
+        <circle r="149" pathLength="20" stroke-dasharray=".03 .97" stroke-width="11" stroke-linecap="butt"/>
+      </g>
+      <g opacity=".24">
+        <ellipse rx="230" ry="102" transform="rotate(-17)"/>
+        <ellipse rx="230" ry="102" transform="rotate(17)"/>
+      </g>
+      <use href="#filigree"/><use href="#filigree" transform="scale(-1 1)"/>
+      <g transform="translate(0 -114)">
+        <circle r="19"/><circle r="30" class="soft" stroke-dasharray="1 4"/><circle r="41" opacity=".4"/>
+        <use href="#spark" transform="scale(1.7)"/>
+      </g>
+      <path d="M0 107L11 119L0 135L-11 119Z"/>
+      <use href="#spark" transform="translate(0 119) scale(.5)"/>
+      <use href="#spark" transform="translate(-168 -82) scale(.5)"/>
+      <use href="#spark" transform="translate(139 104) scale(.4)"/>
+    </svg>
+    <h2 aria-live="polite"></h2>
+    <button id="back"><svg viewBox="0 0 24 24"><path d="M21 12H3m7-7-7 7 7 7"/></svg>Back to map</button>
   </section>
   <footer>
     <div class="clock">
-      <button id="play" aria-label="暂停运行" title="暂停运行"><svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M7 5h3.5v14H7zm6.5 0H17v14h-3.5z"/></svg></button>
+      <button id="play" aria-label="Pause" title="Pause"><svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M7 5h3.5v14H7zm6.5 0H17v14h-3.5z"/></svg></button>
       <time>00:00:00</time>
-      <button id="rate" title="切换运行速度" aria-label="切换运行速度"><span>1×</span><svg viewBox="0 0 20 20"><path d="m3 5 5 5-5 5m8-10 5 5-5 5"/></svg></button>
+      <button id="rate" title="Change speed" aria-label="Change speed"><span>1×</span><svg viewBox="0 0 20 20"><path d="m3 5 5 5-5 5m8-10 5 5-5 5"/></svg></button>
     </div>
     <div class="tips" aria-hidden="true">
-      <span><svg viewBox="0 0 24 24"><path d="M3 12h18m-4-4 4 4-4 4M7 8l-4 4 4 4M12 3v18m-4-4 4 4 4-4M8 7l4-4 4 4"/></svg>拖动旋转</span>
-      <span><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 6v4"/></svg>滚轮缩放</span>
-      <span class="explore"><svg viewBox="0 0 24 24"><path d="m4 3 16 10-7 1-3 7Z"/></svg>点击探索</span>
+      <span><svg viewBox="0 0 24 24"><path d="M3 12h18m-4-4 4 4-4 4M7 8l-4 4 4 4M12 3v18m-4-4 4 4 4-4M8 7l4-4 4 4"/></svg>Drag to rotate</span>
+      <span><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 6v4"/></svg>Scroll to zoom</span>
+      <span class="explore"><svg viewBox="0 0 24 24"><path d="m4 3 16 10-7 1-3 7Z"/></svg>Click to explore</span>
     </div>
     <div class="scale">
-      <button id="out" aria-label="缩小" title="缩小"><svg viewBox="0 0 24 24"><path d="M4 12h16"/></svg></button>
-      <button id="in" aria-label="放大" title="放大"><svg viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></svg></button>
+      <button id="out" aria-label="Zoom out" title="Zoom out"><svg viewBox="0 0 24 24"><path d="M4 12h16"/></svg></button>
+      <button id="in" aria-label="Zoom in" title="Zoom in"><svg viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></svg></button>
       <i></i>
-      <button id="home" aria-label="重置视角" title="重置视角"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.8"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/></svg></button>
+      <button id="home" aria-label="Reset view" title="Reset view"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.8"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/></svg></button>
     </div>
   </footer>
-  <noscript>请启用 JavaScript 查看动态星图。</noscript>
+  <noscript>Enable JavaScript to view the interactive map.</noscript>
 </body>
 </html>

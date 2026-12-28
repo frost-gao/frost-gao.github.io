@@ -4,17 +4,17 @@ const canvas=$('#space'),ctx=canvas.getContext('2d');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let W,H,dpr,scale,sky,stars;
 const worlds=[
-  ['太阳','Sun',66,[255,148,54]],
-  ['灰烬双星','Ash Twin',21,[255,191,108]],
-  ['余烬双星','Ember Twin',23,[255,119,62]],
-  ['木炉星','Timber Hearth',34,[112,210,255]],
-  ['碎空星','Brittle Hollow',39,[172,145,250]],
-  ['深巨星',"Giant’s Deep",61,[92,248,196]],
-  ['黑棘星','Dark Bramble',39,[188,225,255]],
-  ['闯入者','The Interloper',16,[157,224,255]],
-  ['废岩星','The Attlerock',10,[212,205,186]],
-  ['空心灯',"Hollow’s Lantern",11,[255,108,45]]
-].map(([name,en,r,tint],id)=>({id,name,en,r,tint,meshes:[],extent:id===6?2:id===7?1.7:1.4}));
+  ['Sun',66,[255,148,54]],
+  ['Ash Twin',21,[255,191,108]],
+  ['Ember Twin',23,[255,119,62]],
+  ['Timber Hearth',34,[112,210,255]],
+  ['Brittle Hollow',39,[172,145,250]],
+  ["Giant’s Deep",61,[92,248,196]],
+  ['Dark Bramble',39,[188,225,255]],
+  ['The Interloper',16,[157,224,255]],
+  ['The Attlerock',10,[212,205,186]],
+  ["Hollow’s Lantern",11,[255,108,45]]
+].map(([name,r,tint],id)=>({id,name,r,tint,meshes:[],extent:id===6?2:id===7?1.7:1.4}));
 const ringR=[202,320,432,540,636];
 // Distances and periods are scaled for browsing. Angles are in radians.
 const periods=[108,174,242,325,417,295], phases=[3.7,.92,2.25,5.4,3.03,.3];
@@ -296,7 +296,7 @@ function sand(p,q){
 }
 function labels(list){
   const small=W<660,fs=small?12:clamp(W/98,13,17);
-  ctx.font='500 '+fs+'px "PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif';
+  ctx.font='500 '+fs+'px Georgia,serif';
   ctx.textBaseline='middle';
   const taken=[];
   hits=[];
@@ -312,7 +312,7 @@ function labels(list){
       r+=hypot(x-b.x,y-b.y)*.58;
     }
     if(x<0||x>W||y<0||y>H)continue;
-    const name=twin?'沙漏双星':worlds[selected].name,active=selected===hover;
+    const name=twin?'Hourglass Twins':worlds[selected].name,active=selected===hover;
     const length=ctx.measureText(name).width+8;
     let best=null,score=Infinity;
     const side=x<W*.49?-1:1,up=(id===3||id===4||id===7||id===0)?1:-1;
@@ -463,8 +463,9 @@ function select(id){
     }
   }
   focus=id;frameLandmark(id);opening=true;turn=tilt=0;detailZoom=goalDetail=1;
-  $('#detail h2').textContent=worlds[id].name;
-  $('#english').textContent=worlds[id].en;
+  const words=worlds[id].name.split(' ');
+  $('#detail h2').textContent=words.join('\n');
+  panel.dataset.length=max(...words.map(word=>word.length));
   document.body.classList.add('focused');
   for(const [i,el] of Array.from(menu.children).entries())el.setAttribute('aria-current',String(i===id));
   hover=null;canvas.style.cursor='grab';
@@ -491,7 +492,7 @@ document.addEventListener('pointerdown',e=>{
 });
 function clockButton(){
   $('#play path').setAttribute('d',paused?'M6 4v16l13-8Z':'M7 5h3.5v14H7zm6.5 0H17v14h-3.5z');
-  $('#play').title=paused?'继续运行':'暂停运行';
+  $('#play').title=paused?'Resume':'Pause';
   $('#play').setAttribute('aria-label',$('#play').title);
 }
 $('#play').onclick=()=>{paused=!paused;clockButton()};
@@ -503,10 +504,10 @@ const full=$('#fullscreen');
 if(!document.fullscreenEnabled){full.style.display='none';$('.tools i').style.display='none'}
 full.onclick=async()=>{
   try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}
-  catch{full.title='当前浏览器限制全屏'}
+  catch{full.title='Fullscreen unavailable'}
 };
 document.addEventListener('fullscreenchange',()=>{
-  full.title=document.fullscreenElement?'退出全屏':'进入全屏';
+  full.title=document.fullscreenElement?'Exit fullscreen':'Enter fullscreen';
   full.setAttribute('aria-label',full.title);
   $('#fullscreen path').setAttribute('d',document.fullscreenElement?'M3 9h6V3m6 0v6h6m0 6h-6v6m-6 0v-6H3':'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6');
 });
