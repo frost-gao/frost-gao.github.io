@@ -395,8 +395,9 @@ function paint(t){
     ctx.globalAlpha=1;
   }
   if(focus!==null){
-    const p=projected[focus],b=worlds[focus],x=mix(p.x,W*(W<600?.274:.29),f),y=mix(p.y,H*.5,f);
-    const closeRadius=min(W*.188,H*.294)*detailZoom/(focus===6?1.31:focus===7?1.12:1);
+    // The canvas edge bisects the globe at every zoom level.
+    const p=projected[focus],b=worlds[focus],x=mix(p.x,0,f),y=mix(p.y,H*.5,f);
+    const closeRadius=min(W*.36,H*.39)*detailZoom/(focus===6?1.31:focus===7?1.12:1);
     const r=mix(p.r,closeRadius,f);
     const light=unit(p.light.map((n,i)=>mix(n,[-.54,-.5,.68][i],f)));
     let fade=1;
@@ -427,7 +428,8 @@ function toggleMenu(show){
   indexButton.setAttribute('aria-expanded',String(show));
 }
 let lastView=null,outgoing=null,fadeStart=null,entrySpin=0,entryTilt=0;
-const frontViews=[0,.13,.24,-.23,.32,.53,.02,1.17,.43,.79];
+// Turn the initial landmarks toward the visible half of the disc.
+const frontViews=[0,.13,.24,-.23,.32,.53,.02,1.17,.43,.79].map(angle=>angle+.34);
 const viewTilts=[0,-.16,.07,-.12,-.08,-.33,.09,.16,-.18,.06];
 // Prepare one landmark tile at a time only when nobody is interacting.
 // Keep these apart from the orbit tiles, which use different lighting.
